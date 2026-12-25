@@ -12,6 +12,7 @@ import android.util.Log
 
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         Log.d(TAG, "Received boot completed intent")
         FelicaDisabler.enableOrDisableFelica(context)
     }

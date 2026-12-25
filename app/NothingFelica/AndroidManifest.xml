@@ -20,7 +20,7 @@
     <application
         android:persistent="true">
         <receiver
-            android:exported="true"
+            android:exported="false"
             android:name=".BootCompletedReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
