@@ -7,76 +7,45 @@ package com.nothing;
 
 import android.os.Build;
 import android.os.SystemProperties;
+import android.util.Log;
 
 import java.math.BigInteger;
-import java.util.BitSet;
+import java.util.regex.Pattern;
 
 public class NtFeaturesUtils {
+    private static final Pattern HEX = Pattern.compile("(?:0[xX])?([0-9a-fA-F]+)[lL]?");
+    private static final BigInteger sFeatures = loadFeatures();
 
-    private static final BitSet sFeatures;
+    private static BigInteger loadFeatures() {
+        try {
+            BigInteger base = parse(SystemProperties.get("ro.build.nothing.feature.base", "0"));
+            BigInteger product = parse(SystemProperties.get(
+                    "ro.build.nothing.feature.diff.product." + Build.PRODUCT, "0"));
+            BigInteger device = parse(SystemProperties.get(
+                    "ro.build.nothing.feature.diff.device." + Build.DEVICE, "0"));
+            // Device and product masks toggle, rather than add, the corresponding bits.
+            return base.xor(product).xor(device);
+        } catch (IllegalArgumentException e) {
+            // A corrupt property must not crash every class loader using this library,
+            // or accidentally enable features solely from a remaining difference mask.
+            Log.w("NtFeaturesUtils", "Invalid Nothing feature mask; disabling optional features");
+            return BigInteger.ZERO;
+        }
+    }
 
-    static {
-        final String fullProp = SystemProperties.get("ro.build.nothing.feature.base", "0");
-        final String productDiffProp = SystemProperties.get("ro.build.nothing.feature.diff.product." + Build.PRODUCT, "0");
-        final String deviceDiffProp = SystemProperties.get("ro.build.nothing.feature.diff.device." + Build.DEVICE, "0");
-
-        int bitsetSize = maxLength(replace(fullProp),replace(productDiffProp),replace(deviceDiffProp)) * 4;
-
-        sFeatures = new BitSet(bitsetSize);
-
-        base(new BigInteger(replace(fullProp), 16));
-        change(new BigInteger(replace(productDiffProp), 16));
-        change(new BigInteger(replace(deviceDiffProp), 16));
+    private static BigInteger parse(String value) {
+        var matcher = HEX.matcher(value);
+        if (!matcher.matches()) throw new IllegalArgumentException("Invalid feature mask");
+        return new BigInteger(matcher.group(1), 16);
     }
 
     public static boolean isSupport(int... features) {
+        if (features == null) return false;
         for (int feature : features) {
-            if (feature < 0 || feature >= sFeatures.length()) {
-                return false;
-            }
-            if (!sFeatures.get(feature)) {
+            if (feature < 0 || feature >= sFeatures.bitLength() || !sFeatures.testBit(feature)) {
                 return false;
             }
         }
         return true;
-    }
-
-    private static void base(BigInteger bi) {
-        int index = 0;
-        while (!bi.equals(BigInteger.ZERO)) {
-            if (bi.testBit(0)) {
-                sFeatures.set(index);
-            }
-            index++;
-            bi = bi.shiftRight(1);
-        }
-    }
-
-    private static void change(BigInteger bi) {
-        int index = 0;
-        while (!bi.equals(BigInteger.ZERO)) {
-            if (bi.testBit(0)) {
-                sFeatures.flip(index);
-            }
-            index++;
-            bi = bi.shiftRight(1);
-        }
-    }
-
-    private static String replace(String str) {
-        if (str == null) {
-            return "";
-        }
-        return str.replace("0x", "").replace("L", "");
-    }
-
-    private static int maxLength(String... strs) {
-        int max = 0;
-        for (String s : strs) {
-            if (s.length() > max) {
-                max = s.length();
-            }
-        }
-        return max;
     }
 }
