@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="aerodactyl_doze_pickup_title">Pick up phone</string>
+    <string name="aerodactyl_doze_pickup_off">Off</string>
+    <string name="aerodactyl_doze_pickup_pulse">Show ambient display</string>
+    <string name="aerodactyl_doze_pickup_wake">Wake the screen</string>
+    <string name="aerodactyl_doze_pocket_title">Pocket mode</string>
+    <string name="aerodactyl_doze_pocket_summary">Guard against accidental touches and briefly show ambient display when the proximity sensor detects an object.</string>
+</resources>

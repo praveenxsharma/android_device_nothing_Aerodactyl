@@ -17,9 +17,9 @@
 <resources>
     <!-- Pickup gesture -->
     <string-array name="pick_up_gesture_entries" translatable="false">
-        <item>@string/disabled</item>
-        <item>@string/pick_up_gesture_summary</item>
-        <item>@string/pick_up_wake_gesture_summary</item>
+        <item>@string/aerodactyl_doze_pickup_off</item>
+        <item>@string/aerodactyl_doze_pickup_pulse</item>
+        <item>@string/aerodactyl_doze_pickup_wake</item>
     </string-array>
 
     <string-array name="pick_up_gesture_values" translatable="false">

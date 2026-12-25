@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="aerodactyl_doze_intro">Choose how your phone shows information when the screen is off. Always-on display and sensor gestures work separately.</string>
+    <string name="aerodactyl_doze_display_group">Screen-off display</string>
+    <string name="aerodactyl_doze_aod_summary">Keep glanceable information visible without fully waking the screen.</string>
+    <string name="aerodactyl_doze_gesture_group">Screen-off gestures</string>
+    <string name="aerodactyl_doze_status_title">Gesture availability</string>
+    <string name="aerodactyl_doze_status_ready">Gestures use screen-off sensors and may increase battery use. Choose a behavior below.</string>
+    <string name="aerodactyl_doze_status_master_off">Turn on Ambient display above to use gestures.</string>
+    <string name="aerodactyl_doze_status_aod_on">Turn off Always-on display above to use gestures.</string>
+    <string name="aerodactyl_doze_status_aod_unavailable">Always-on display is unavailable. Turn Ambient display off, then on again to reset the old setting.</string>
+    <string name="aerodactyl_doze_status_no_sensor">The sensors needed for these gestures are unavailable.</string>
+    <item type="string" name="aerodactyl_doze_pickup_title">@string/pick_up_gesture_title</item>
+    <item type="string" name="aerodactyl_doze_pickup_off">@string/disabled</item>
+    <item type="string" name="aerodactyl_doze_pickup_pulse">@string/pick_up_gesture_summary</item>
+    <item type="string" name="aerodactyl_doze_pickup_wake">@string/pick_up_wake_gesture_summary</item>
+    <item type="string" name="aerodactyl_doze_pocket_title">@string/pocket_gesture_title</item>
+    <item type="string" name="aerodactyl_doze_pocket_summary">@string/pocket_gesture_summary</item>
+    <string name="aerodactyl_doze_sensor_unavailable">Sensor unavailable on this device.</string>
+    <string name="aerodactyl_doze_save_failed">Could not save the display setting. Try again.</string>
+</resources>

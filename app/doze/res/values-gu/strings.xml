@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="aerodactyl_doze_intro">સ્ક્રીન બંધ હોય ત્યારે ફોન માહિતી કેવી રીતે બતાવે તે પસંદ કરો. ઑલવેઝ-ઑન ડિસ્પ્લે અને સેન્સર જેસ્ચર અલગ રીતે કામ કરે છે.</string>
+    <string name="aerodactyl_doze_display_group">સ્ક્રીન બંધ હોય ત્યારે ડિસ્પ્લે</string>
+    <string name="aerodactyl_doze_aod_summary">સ્ક્રીન સંપૂર્ણ ચાલુ કર્યા વિના જરૂરી માહિતી દેખાતી રાખો.</string>
+    <string name="aerodactyl_doze_gesture_group">સ્ક્રીન બંધ હોય ત્યારે જેસ્ચર</string>
+    <string name="aerodactyl_doze_status_title">જેસ્ચરની ઉપલબ્ધતા</string>
+    <string name="aerodactyl_doze_status_ready">સ્ક્રીન બંધ હોય ત્યારે જેસ્ચર સેન્સર વાપરે છે અને બૅટરીનો વપરાશ વધી શકે છે. નીચે વિકલ્પ પસંદ કરો.</string>
+    <string name="aerodactyl_doze_status_master_off">જેસ્ચર વાપરવા માટે ઉપર ઍમ્બિયન્ટ ડિસ્પ્લે ચાલુ કરો.</string>
+    <string name="aerodactyl_doze_status_aod_on">જેસ્ચર વાપરવા માટે ઉપર ઑલવેઝ-ઑન ડિસ્પ્લે બંધ કરો.</string>
+    <string name="aerodactyl_doze_status_aod_unavailable">ઑલવેઝ-ઑન ડિસ્પ્લે ઉપલબ્ધ નથી. જૂની સેટિંગ રીસેટ કરવા ઍમ્બિયન્ટ ડિસ્પ્લે બંધ કરીને ફરી ચાલુ કરો.</string>
+    <string name="aerodactyl_doze_status_no_sensor">આ જેસ્ચર માટે જરૂરી સેન્સર ઉપલબ્ધ નથી.</string>
+    <string name="aerodactyl_doze_pickup_title">ફોન ઉપાડવા પર</string>
+    <string name="aerodactyl_doze_pickup_off">બંધ</string>
+    <string name="aerodactyl_doze_pickup_pulse">ઍમ્બિયન્ટ ડિસ્પ્લે બતાવો</string>
+    <string name="aerodactyl_doze_pickup_wake">સ્ક્રીન ચાલુ કરો</string>
+    <string name="aerodactyl_doze_pocket_title">પોકેટ મોડ</string>
+    <string name="aerodactyl_doze_pocket_summary">પ્રોક્સિમિટી સેન્સર નજીકની વસ્તુ ઓળખે ત્યારે અનિચ્છનીય ટચથી બચાવો અને થોડી વાર ઍમ્બિયન્ટ ડિસ્પ્લે બતાવો.</string>
+    <string name="aerodactyl_doze_sensor_unavailable">આ ડિવાઇસ પર સેન્સર ઉપલબ્ધ નથી.</string>
+    <string name="aerodactyl_doze_save_failed">ડિસ્પ્લે સેટિંગ સાચવી શકાઈ નથી. ફરી પ્રયાસ કરો.</string>
+</resources>
