@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from check_device_tree import validate
+from check_device_tree import validate, release_findings
 
 
 class PreflightTest(unittest.TestCase):
@@ -43,3 +43,27 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("vendor/nothing/PacmanPro/PacmanPro-vendor.mk", errors)
         self.assertNotIn("vendor/nothing/Pacman/Pacman-vendor.mk", errors)
         self.assertIn("missing Image.lz4", errors)
+
+    def test_overlay_wiring(self):
+        overlay = self.root / "overlay/NothingSettingsResTarget/AndroidManifest.xml"
+        other = self.root / "overlay/NothingNfcResTarget/AndroidManifest.xml"
+        overlay.write_text(other.read_text())
+        device = self.root / "device-common.mk"
+        device.write_text(device.read_text().replace("NothingSettingsResTarget", "MissingOverlay"))
+        errors = self.errors()
+        self.assertIn("duplicate overlay package", errors)
+        self.assertIn("missing overlay package NothingSettingsResTarget", errors)
+
+    def test_detect_development_release_settings(self):
+        board = self.root / "BoardConfig-common.mk"
+        board.write_text("BOARD_AVB_ENABLE := true\n")
+        self.assertFalse(release_findings(self.root))
+        with board.open("a") as f:
+            f.write("BOARD_AVB_KEY_PATH := external/avb/test/data/testkey_rsa2048.pem\n")
+            f.write("BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3\n")
+        findings = "\n".join(release_findings(self.root))
+        self.assertIn("development AVB key", findings)
+        self.assertIn("verification-disabled AVB metadata", findings)
+        policy = self.root / "sepolicy/private/ethtooloffloading.te"
+        policy.write_text(policy.read_text() + "\npermissive ethtooloffloading;\n")
+        self.assertIn("explicit permissive policy", "\n".join(release_findings(self.root)))

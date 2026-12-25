@@ -81,6 +81,29 @@ def validate(root, android_root=None, selected=None):
         if android_root is not None:
             for ext in re.findall(r"(?:inherit-product,\s*|^\s*include\s+)((?:device|hardware|vendor)/[\w./-]+\.mk)", code, re.M):
                 require(android_root, ext, file)
+    # Each locally defined overlay must have a distinct package and be wired into
+    # the correct product(s). Target resource names still require AAPT2/idmap2.
+    seen = {}
+    for base in ("overlay", "overlay-lineage", *(f"{name}/overlay" for name in products)):
+        for path in sorted((root / base).glob("*/AndroidManifest.xml")):
+            try:
+                manifest = ET.parse(path).getroot()
+            except (OSError, ET.ParseError):
+                continue  # syntax errors already reported above
+            overlay = manifest.find("overlay")
+            package = manifest.get("package")
+            name = path.parent.name
+            definition = str(path.relative_to(root))
+            expect(overlay is not None and bool(overlay.get(ANDROID + "targetPackage")),
+                   f"{definition}: missing overlay target")
+            expect(package and package not in seen, f"{definition}: missing/duplicate overlay package {package}")
+            seen[package] = definition
+            bp = str((path.parent / "Android.bp").relative_to(root))
+            expect('runtime_resource_overlay {' in read(bp) and f'name: "{name}"' in read(bp),
+                   f"{bp}: missing runtime_resource_overlay module {name}")
+            owner = "device-common.mk" if "/" not in base else f"device-{base.split('/')[0]}.mk"
+            expect(name in make(owner).split(), f"{owner}: missing overlay package {name}")
+
     # The picker must return the three values understood by the gesture policy.
     try:
         res = root / "app/doze/res"
@@ -106,12 +129,37 @@ def validate(root, android_root=None, selected=None):
     return problems, (len(products), xml_count, json_count)
 
 
+def release_findings(root):
+    """Conservative source-only release gate, not a claim about built/installed images."""
+    findings = []
+    board = (root / "BoardConfig-common.mk").read_text()
+    for number, line in enumerate(board.splitlines(), 1):
+        code = line.split("#", 1)[0]
+        if re.search(r"BOARD_AVB.*_KEY_PATH\s*[:?+]?=\s*.*external/avb/test/", code):
+            findings.append(f"BoardConfig-common.mk:{number}: development AVB key")
+        match = re.search(r"BOARD_AVB.*MAKE_VBMETA_IMAGE_ARGS.*--flags(?:=|\s+)([0-9]+)", code)
+        if match and int(match.group(1)) & 3:
+            findings.append(f"BoardConfig-common.mk:{number}: verification-disabled AVB metadata (check target condition)")
+        if re.search(r"^\s*BOARD_AVB_ENABLE\s*[:?+]?=\s*false\b", code):
+            findings.append(f"BoardConfig-common.mk:{number}: AVB disabled")
+    for path in sorted((root / "sepolicy").rglob("*.te")):
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            if re.match(r"^\s*permissive\s+", line):
+                findings.append(f"{path.relative_to(root)}:{number}: explicit permissive policy")
+    # External policy, signing configuration and image outputs remain unverified.
+    return findings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--android-root", type=Path, help="add external ROM, vendor and prebuilt kernel path checks")
     parser.add_argument("--device", choices=PRODUCTS, help="limit product wiring and external vendor checks to one model")
+    parser.add_argument("--release-audit", action="store_true",
+                        help="also reject explicit development security settings; all product conditions are inspected")
     args = parser.parse_args()
     problems, counts = validate(ROOT, args.android_root, args.device)
+    if args.release_audit:
+        problems += release_findings(ROOT)
     if problems:
         for problem in problems:
             print("ERROR:", problem, file=sys.stderr)
