@@ -42,3 +42,42 @@ Where the test build allows read-only diagnostics, compare the registered listen
 - [AndroidX preference change callbacks run before persistence](https://developer.android.com/reference/androidx/preference/Preference.OnPreferenceChangeListener)
 - [SensorManager: registration results, event handler and unregistration](https://developer.android.com/reference/android/hardware/SensorManager)
 - [PowerManager: interactive versus dozing devices](https://developer.android.com/reference/android/os/PowerManager#isInteractive())
+
+## Extended host checks
+
+Linux host with a C++17 compiler and Java JDK (or explicit local Eclipse compiler jar):
+
+```sh
+sh tools/test-wake-pipe.sh
+sh tools/test-features.sh
+python3 -B tools/check_device_tree.py --release-audit
+```
+
+- The native test first fills the real nonblocking wake pipe, checks that poll wakes, drains it and confirms descriptors close. It then compiles the production sensor source with minimal HIDL stand-ins and repeats construction/teardown with the handset nodes absent. It does not generate fingerprint input, validate any authentication outcome, exercise the real Android HAL, or use a handset.
+- The Java test loads the checked-in feature masks for each SKU and both devices, checks each bit and two-feature conjunction across 512 bits, and exercises malformed inputs. It uses stand-in system properties and build identities.
+- The source-only release gate inspects all product conditions and reports explicit AVB development keys, verification-disabled configuration, and explicit permissive policy declarations. It deliberately fails on the existing development BoardConfig. A passing source gate, after the release owner resolves those findings, would still require verification of the actual signed images, boot chain, rollback configuration and compiled SELinux policy.
+
+## Engineering review across the device tree
+
+| Area reviewed | Implemented or verified offline | Required follow-through |
+| --- | --- | --- |
+| Product/build wiring | Both models' identities, inheritance, model-specific SKU selection, checked-in Make paths and extraction inputs reviewed. Product options differ between Pacman and PacmanPro; preserved rather than homogenized. | Pin the actual compatible ROM manifest, vendor/kernel revisions, build release selector and per-product options; run full build and OTA integration for each. Existing duplicate-rule build workaround requires full build output before removal. |
+| Runtime resource overlays | Local package identity, target declaration, Soong definition and product registration are checked. | Use AAPT2 and on-device idmap/overlay diagnostics to prove target-resource compatibility with the chosen ROM release. |
+| Feature compatibility library | Invalid property masks no longer crash static initialization or allow unbounded signed shifting. Existing base/product/device XOR results verified using the checked-in values. | Verify feature consumers against stock expectations on regional hardware. |
+| Doze, FeliCa boot components | Lifecycle reconciled and boot receivers limited to the expected action. FeliCa receiver remains eligible for framework system broadcasts but is private to the package/same UID otherwise. Regional package-state behavior is unchanged. | Verify boot delivery, SystemUI pulses and JPN vs non-JPN NFC/secure-element behavior. |
+| Native gesture sub-HAL | Worker starts after descriptor setup; blocking wake-pipe saturation, descriptor leaks, and join-before-close ordering fixed. Offline native checks exercise host lifecycle only. | Build with the ROM's actual HIDL headers and test single tap, screen-off/screen-on gesture transitions, actual UDFPS integration and sensor HAL VTS on both models. |
+| Init, vendor HAL and SELinux | Reviewed module loading, USB Ethernet workaround service, vendor init, policy and service contexts. Did not add allow rules or capabilities or alter init power, thermal, charging, partition or module settings. | Validate module-load lists and vendor dependencies at boot; check the Ethernet workaround with a supported adapter and inspect service errors; verify compiled enforcing policy and relevant denials on-device. |
+| Boot chain and signing | A release audit now catches existing test-key configuration for both products and the development verification-disabled setting in the PacmanPro condition. They were inherited from the baseline, not introduced by this branch. | Treat as a production release blocker. An authorized release owner must establish a supported verified-boot key/rollback and bootloader policy and validate signed images on the exact models. Do not experiment with partition layouts, signing keys or relocking an unverified build. |
+| Biometrics, vibration and board tuning | Reviewed interfaces and configuration; no unsupported changes to lockout, fingerprint authentication, haptic calibration, RF, power hints, thermal limits or kernel tuning. | Actual vendor implementations and measurements are necessary before tuning these components. Complete boot, recovery, OTA, telephony, camera, NFC, Wi-Fi, Bluetooth, charging, haptics and biometric acceptance separately on both variants. |
+
+The wider audit is a source review, not a certification or hardware validation report. Use `getenforce` on release-test devices, inspect compiled SELinux policy using the ROM's policy tools, and run the appropriate CTS/VTS suites. Do not weaken SELinux, boot verification or access controls to make tests pass.
+
+### Additional primary references
+
+- [AOSP: Sensors Multi-HAL](https://source.android.com/docs/core/interaction/sensors/sensors-multihal)
+- [AOSP: sensor reporting modes and one-shot semantics](https://source.android.com/docs/core/interaction/sensors/report-modes)
+- [AOSP: runtime resource overlays](https://source.android.com/docs/core/runtime/rros)
+- [AOSP AVB metadata flags](https://android.googlesource.com/platform/external/avb/+/refs/heads/main/libavb/avb_vbmeta_image.h)
+- [AOSP: signing builds](https://source.android.com/docs/core/ota/sign_builds)
+- [AOSP: SELinux validation](https://source.android.com/docs/security/features/selinux/validate)
+- [Android: manifest receiver visibility](https://developer.android.com/guide/topics/manifest/receiver-element)
