@@ -25,9 +25,6 @@ object Utils {
     const val ALWAYS_ON_DISPLAY = "always_on_display"
     const val DOZE_ENABLE = "doze_enable"
 
-    const val CATEGORY_PICKUP_SENSOR = "pickup_sensor"
-    const val CATEGORY_PROXIMITY_SENSOR = "proximity_sensor"
-
     const val GESTURE_PICK_UP_KEY = "gesture_pick_up_type"
     const val GESTURE_POCKET_KEY = "gesture_pocket"
 

@@ -17,52 +17,57 @@
 -->
 <PreferenceScreen
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:settings="http://schemas.android.com/apk/res/com.android.settings"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/ambient_display_title">
 
     <com.android.settingslib.widget.TopIntroPreference
         android:key="doze_top_intro"
-        android:title="@string/ambient_display_enable_summary"/>
+        android:title="@string/aerodactyl_doze_intro"
+        android:selectable="false" />
 
     <com.android.settingslib.widget.MainSwitchPreference
-        android:defaultValue="false"
         android:persistent="false"
         android:key="doze_enable"
         android:title="@string/ambient_display_enable_title" />
 
-    <SwitchPreferenceCompat
-        android:key="always_on_display"
-        android:disableDependentsState="true"
-        android:title="@string/ambient_display_always_on_title"
-        android:summary="@string/ambient_display_always_on_summary"
-        android:persistent="false" />
+    <PreferenceCategory
+        android:key="screen_off_display"
+        android:title="@string/aerodactyl_doze_display_group">
+
+        <SwitchPreferenceCompat
+            android:key="always_on_display"
+            android:icon="@drawable/ic_always_on"
+            android:title="@string/ambient_display_always_on_title"
+            android:summary="@string/aerodactyl_doze_aod_summary"
+            android:persistent="false" />
+    </PreferenceCategory>
 
     <PreferenceCategory
-        android:key="pickup_sensor"
-        android:title="@string/pickup_sensor_title">
+        android:key="screen_off_gestures"
+        android:title="@string/aerodactyl_doze_gesture_group">
+
+        <Preference
+            android:key="gesture_availability"
+            android:title="@string/aerodactyl_doze_status_title"
+            android:summary="@string/aerodactyl_doze_status_ready"
+            android:selectable="false"
+            android:persistent="false"
+            app:iconSpaceReserved="false" />
 
         <ListPreference
             android:key="gesture_pick_up_type"
             android:defaultValue="0"
             android:icon="@drawable/ic_pickup"
-            android:title="@string/pick_up_gesture_title"
-            android:summary="%s"
+            android:title="@string/aerodactyl_doze_pickup_title"
             android:entries="@array/pick_up_gesture_entries"
             android:entryValues="@array/pick_up_gesture_values" />
-
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:key="proximity_sensor"
-        android:title="@string/proximity_sensor_title">
 
         <SwitchPreferenceCompat
             android:key="gesture_pocket"
             android:defaultValue="false"
             android:icon="@drawable/ic_pocket"
-            android:title="@string/pocket_gesture_title"
-            android:summary="@string/pocket_gesture_summary" />
-
+            android:title="@string/aerodactyl_doze_pocket_title"
+            android:summary="@string/aerodactyl_doze_pocket_summary" />
     </PreferenceCategory>
 
 </PreferenceScreen>
