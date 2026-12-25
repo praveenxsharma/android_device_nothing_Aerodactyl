@@ -21,11 +21,14 @@
 #include <poll.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#include "WakePipe.h"
 
 using ::android::hardware::sensors::V1_0::OperationMode;
 using ::android::hardware::sensors::V1_0::Result;
@@ -63,7 +66,9 @@ class Sensor {
   protected:
     virtual void run();
     virtual std::vector<Event> readEvents();
-    static void startThread(Sensor* sensor);
+    void startThread();
+    void stopThread();
+    void joinThread();
 
     bool isWakeUpSensor();
 
@@ -72,7 +77,7 @@ class Sensor {
     int64_t mLastSampleTimeNs;
     SensorInfo mSensorInfo;
 
-    std::atomic_bool mStopThread;
+    std::atomic_bool mStopThread{false};
     std::condition_variable mWaitCV;
     std::mutex mRunMutex;
     std::thread mRunThread;
@@ -107,8 +112,8 @@ class UdfpsSensor : public OneShotSensor {
     void interruptPoll();
 
     struct pollfd mPolls[2];
-    int mWaitPipeFd[2];
-    int mPollFd;
+    WakePipe mWakePipe;
+    int mPollFd = -1;
 
     int mScreenX;
     int mScreenY;
@@ -130,8 +135,8 @@ class SingleTapSensor : public OneShotSensor {
     void interruptPoll();
 
     struct pollfd mPolls[2];
-    int mWaitPipeFd[2];
-    int mPollFd;
+    WakePipe mWakePipe;
+    int mPollFd = -1;
 };
 
 }  // namespace implementation

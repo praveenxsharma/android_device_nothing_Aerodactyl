@@ -20,7 +20,10 @@
 #include <log/log.h>
 #include <utils/SystemClock.h>
 
+#include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <cstdio>
 
 namespace {
 
@@ -102,19 +105,22 @@ Sensor::Sensor(int32_t sensorHandle, ISensorsEventCallback* callback)
     mSensorInfo.fifoMaxEventCount = 0;
     mSensorInfo.requiredPermission = "";
     mSensorInfo.flags = 0;
-    mRunThread = std::thread(startThread, this);
 }
 
 Sensor::~Sensor() {
-    // Ensure that lock is unlocked before calling mRunThread.join() or a
-    // deadlock will occur.
-    {
-        std::unique_lock<std::mutex> lock(mRunMutex);
-        mStopThread = true;
-        mIsEnabled = false;
-        mWaitCV.notify_all();
-    }
-    mRunThread.join();
+    stopThread();
+    joinThread();
+}
+
+void Sensor::stopThread() {
+    std::lock_guard<std::mutex> lock(mRunMutex);
+    mStopThread = true;
+    mIsEnabled = false;
+    mWaitCV.notify_all();
+}
+
+void Sensor::joinThread() {
+    if (mRunThread.joinable()) mRunThread.join();
 }
 
 const SensorInfo& Sensor::getSensorInfo() const {
@@ -159,8 +165,8 @@ Result Sensor::flush() {
     return Result::OK;
 }
 
-void Sensor::startThread(Sensor* sensor) {
-    sensor->run();
+void Sensor::startThread() {
+    mRunThread = std::thread([this] { run(); });
 }
 
 void Sensor::run() {
@@ -252,38 +258,41 @@ UdfpsSensor::UdfpsSensor(int32_t sensorHandle, ISensorsEventCallback* callback)
     mSensorInfo.power = 0;
     mSensorInfo.flags |= SensorFlagBits::WAKE_UP;
 
-    int rc;
-
-    rc = pipe(mWaitPipeFd);
-    if (rc < 0) {
-        mWaitPipeFd[0] = -1;
-        mWaitPipeFd[1] = -1;
-        ALOGE("failed to open wait pipe: %d", rc);
+    if (!mWakePipe.valid()) {
+        ALOGE("failed to open wait pipe");
+        mStopThread = true;
+        return;
     }
 
-    mPollFd = open("/sys/devices/platform/soc/11013000.spi3/spi_master/spi3/spi3.0/fts_gesture_fod_pressed", O_RDONLY);
+    mPollFd = open("/sys/devices/platform/soc/11013000.spi3/spi_master/spi3/spi3.0/fts_gesture_fod_pressed", O_RDONLY | O_CLOEXEC);
     if (mPollFd < 0) {
         ALOGE("failed to open poll fd: %d", mPollFd);
     }
 
-    if (mWaitPipeFd[0] < 0 || mWaitPipeFd[1] < 0 || mPollFd < 0) {
+    if (mPollFd < 0) {
         mStopThread = true;
         return;
     }
 
     mPolls[0] = {
-            .fd = mWaitPipeFd[0],
+            .fd = mWakePipe.readFd(),
             .events = POLLIN,
+            .revents = 0,
     };
 
     mPolls[1] = {
             .fd = mPollFd,
             .events = POLLERR | POLLPRI,
+            .revents = 0,
     };
+    startThread();
 }
 
 UdfpsSensor::~UdfpsSensor() {
+    stopThread();
     interruptPoll();
+    joinThread();  // derived state and file descriptors must outlive run()
+    if (mPollFd >= 0) close(mPollFd);
 }
 
 void UdfpsSensor::activate(bool enable) {
@@ -314,20 +323,27 @@ void UdfpsSensor::run() {
             // Cannot hold lock while polling.
             runLock.unlock();
             int rc = poll(mPolls, 2, -1);
+            const int pollError = errno;
             runLock.lock();
 
             if (rc < 0) {
-                ALOGE("failed to poll: %d", rc);
+                if (pollError == EINTR) continue;
+                ALOGE("failed to poll: %d", pollError);
                 mStopThread = true;
                 continue;
             }
 
-            if (mPolls[1].revents == mPolls[1].events && readFpState(mPollFd, mScreenX, mScreenY)) {
+            if (mPolls[0].revents & POLLIN) mWakePipe.drain();
+            if (mStopThread || !mIsEnabled || mMode != OperationMode::NORMAL) continue;
+            if (mPolls[1].revents & (POLLNVAL | POLLHUP)) {
+                ALOGE("gesture poll descriptor is unavailable");
+                mStopThread = true;
+                continue;
+            }
+
+            if ((mPolls[1].revents & mPolls[1].events) == mPolls[1].events && readFpState(mPollFd, mScreenX, mScreenY)) {
                 mIsEnabled = false;
                 mCallback->postEvents(readEvents(), isWakeUpSensor());
-            } else if (mPolls[0].revents == mPolls[0].events) {
-                char buf;
-                read(mWaitPipeFd[0], &buf, sizeof(buf));
             }
         }
     }
@@ -346,10 +362,7 @@ std::vector<Event> UdfpsSensor::readEvents() {
 }
 
 void UdfpsSensor::interruptPoll() {
-    if (mWaitPipeFd[1] < 0) return;
-
-    char c = '1';
-    write(mWaitPipeFd[1], &c, sizeof(c));
+    mWakePipe.signal();
 }
 
 SingleTapSensor::SingleTapSensor(int32_t sensorHandle, ISensorsEventCallback* callback)
@@ -363,38 +376,41 @@ SingleTapSensor::SingleTapSensor(int32_t sensorHandle, ISensorsEventCallback* ca
     mSensorInfo.power = 0;
     mSensorInfo.flags |= SensorFlagBits::WAKE_UP;
 
-    int rc;
-
-    rc = pipe(mWaitPipeFd);
-    if (rc < 0) {
-        mWaitPipeFd[0] = -1;
-        mWaitPipeFd[1] = -1;
-        ALOGE("failed to open wait pipe: %d", rc);
+    if (!mWakePipe.valid()) {
+        ALOGE("failed to open wait pipe");
+        mStopThread = true;
+        return;
     }
 
-    mPollFd = open("/sys/devices/platform/soc/11013000.spi3/spi_master/spi3/spi3.0/fts_gesture_single_tap_pressed", O_RDONLY);
+    mPollFd = open("/sys/devices/platform/soc/11013000.spi3/spi_master/spi3/spi3.0/fts_gesture_single_tap_pressed", O_RDONLY | O_CLOEXEC);
     if (mPollFd < 0) {
         ALOGE("failed to open poll fd: %d", mPollFd);
     }
 
-    if (mWaitPipeFd[0] < 0 || mWaitPipeFd[1] < 0 || mPollFd < 0) {
+    if (mPollFd < 0) {
         mStopThread = true;
         return;
     }
 
     mPolls[0] = {
-            .fd = mWaitPipeFd[0],
+            .fd = mWakePipe.readFd(),
             .events = POLLIN,
+            .revents = 0,
     };
 
     mPolls[1] = {
             .fd = mPollFd,
             .events = POLLERR | POLLPRI,
+            .revents = 0,
     };
+    startThread();
 }
 
 SingleTapSensor::~SingleTapSensor() {
+    stopThread();
     interruptPoll();
+    joinThread();  // derived state and file descriptors must outlive run()
+    if (mPollFd >= 0) close(mPollFd);
 }
 
 void SingleTapSensor::activate(bool enable) {
@@ -425,20 +441,27 @@ void SingleTapSensor::run() {
             // Cannot hold lock while polling.
             runLock.unlock();
             int rc = poll(mPolls, 2, -1);
+            const int pollError = errno;
             runLock.lock();
 
             if (rc < 0) {
-                ALOGE("failed to poll: %d", rc);
+                if (pollError == EINTR) continue;
+                ALOGE("failed to poll: %d", pollError);
                 mStopThread = true;
                 continue;
             }
 
-            if (mPolls[1].revents == mPolls[1].events && readBool(mPollFd)) {
+            if (mPolls[0].revents & POLLIN) mWakePipe.drain();
+            if (mStopThread || !mIsEnabled || mMode != OperationMode::NORMAL) continue;
+            if (mPolls[1].revents & (POLLNVAL | POLLHUP)) {
+                ALOGE("gesture poll descriptor is unavailable");
+                mStopThread = true;
+                continue;
+            }
+
+            if ((mPolls[1].revents & mPolls[1].events) == mPolls[1].events && readBool(mPollFd)) {
                 mIsEnabled = false;
                 mCallback->postEvents(readEvents(), isWakeUpSensor());
-            } else if (mPolls[0].revents == mPolls[0].events) {
-                char buf;
-                read(mWaitPipeFd[0], &buf, sizeof(buf));
             }
         }
     }
@@ -455,10 +478,7 @@ std::vector<Event> SingleTapSensor::readEvents() {
 }
 
 void SingleTapSensor::interruptPoll() {
-    if (mWaitPipeFd[1] < 0) return;
-
-    char c = '1';
-    write(mWaitPipeFd[1], &c, sizeof(c));
+    mWakePipe.signal();
 }
 
 }  // namespace implementation
