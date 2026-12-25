@@ -31,6 +31,8 @@ sh tools/test-doze.sh
 # Or set KOTLINC to the path of an existing kotlinc executable.
 ```
 
+The [native Ambient display UI](docs/validation.md#native-ambient-display-ui) includes capability-aware status, localized labels, host interaction tests and direct AAPT2 resource compilation.
+
 Additional native, Java and release-audit checks are described in [validation.md](docs/validation.md#extended-host-checks). The release audit is intentionally separate from the normal offline checks: baseline development signing/verification settings are flagged, and the current device tree is not a production-secure ROM.
 
 The Kotlin runner compiles the production Doze service, listener and gesture classes against small host stand-ins. It does not install an APK or substitute for testing the Settings UI, SELinux access and real sensor events on each model.

@@ -81,3 +81,69 @@ The wider audit is a source review, not a certification or hardware validation r
 - [AOSP: signing builds](https://source.android.com/docs/core/ota/sign_builds)
 - [AOSP: SELinux validation](https://source.android.com/docs/security/features/selinux/validate)
 - [Android: manifest receiver visibility](https://developer.android.com/guide/topics/manifest/receiver-element)
+
+## Native Ambient display UI
+
+NothingDoze is the user-facing app included here. The device tree itself is not a
+web application. Its new preferences use the ROM's SettingsLib controls and
+expressive theme, with a master switch, a Screen-off display group, a Screen-off
+gestures group and explicit availability text. Existing preference keys and
+pickup values (0, 1, 2) are unchanged: no gesture threshold, touch driver setting
+or wake behavior was changed by this UI revision.
+
+The app displays and enables features using configured sensor types, actual
+sensor availability, the Ambient display switch and the always-on setting. It
+keeps prior gesture selections when paused and explains missing sensors and
+incompatible modes without requiring a first-run dialog. A stale always-on
+setting on a device that does not support always-on display is explained with
+the existing master-switch reset workflow; the UI does not silently rewrite
+that setting. Secure setting failures are reported rather than merely updating
+the checkmark. Resume refreshes the visible settings, and Activity recreation
+preserves the restored fragment.
+
+English, Hindi and Gujarati labels are provided. Existing upstream translated
+labels are aliases in the default resources for other locales; newly introduced
+explanatory messages fall back to English in languages not supplied here.
+Theme-tinted 24dp vectors are supplemental to text; the rows do not communicate
+state by color or icon alone.
+
+### Repeatable local checks
+
+```sh
+sh tools/test-doze-ui.sh
+sh tools/compile-doze-resources.sh
+python3 -B -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+The UI runner uses a local Kotlin compiler and Java runtime to compile the
+actual Fragment and Activity against small host stand-ins. It checks all 128
+feature/master/AOD combinations and selection, save failure, screen resume,
+and fragment restoration paths. The resource runner uses the official SDK
+AAPT2 (set `AAPT2` if not on PATH) to compile the local XML, strings, arrays
+and vectors. Only the full ROM can link against the matching SettingsLib,
+AndroidX and device-settings resources. Neither local check renders a real
+Android screen.
+
+### Handset UI release checklist
+
+Run separately on Pacman and PacmanPro as part of the full ROM build. After
+`m NothingDoze` links successfully against the actual ROM dependencies:
+
+- Open the settings page in light and dark theme, all font sizes including
+  large text, and landscape. Check labels, wrapping, layout and touch targets.
+- Enable Android TalkBack; confirm every interactive row announces its title,
+  selection and switch state, availability is understandable without color,
+  and the static explanation is not mistaken for a button.
+- Exercise all pickup options, the pocket switch, ambient display master and
+  always-on display, including unsupported sensor/always-on variants.
+- Change system settings and resume the screen; rotate with the pickup chooser
+  open; test that the selected value and back navigation remain intact.
+- Verify English, Hindi, Gujarati, an upstream translated locale and right-to-left
+  layout. No real handset, screen rendering, TalkBack session, full APK/ROM link
+  or UI automation on-device was available for this source-only test.
+
+References:
+[AndroidX settings components](https://developer.android.com/develop/ui/views/components/settings/components-and-attributes),
+[customizing settings and dynamic summaries](https://developer.android.com/develop/ui/views/components/settings/customize-your-settings),
+[organizing native settings](https://developer.android.com/develop/ui/views/components/settings/organize-your-settings),
+[AAPT2](https://developer.android.com/tools/aapt2).
