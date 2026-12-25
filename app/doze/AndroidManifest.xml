@@ -39,10 +39,8 @@
             </intent-filter>
         </receiver>
 
-        <service android:name=".DozeService"
-                 android:permission="OneplusDozeService"
-                 android:exported="true">
-        </service>
+        <!-- Started only by the boot receiver and settings in this package. -->
+        <service android:name=".DozeService" android:exported="false" />
 
         <activity
             android:name=".DozeSettingsActivity"

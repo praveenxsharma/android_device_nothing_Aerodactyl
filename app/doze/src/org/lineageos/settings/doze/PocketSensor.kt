@@ -6,65 +6,26 @@
 package org.lineageos.settings.doze
 
 import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.os.SystemClock
 import android.os.SystemProperties
-import android.util.Log
 
-import java.util.concurrent.Executors
-
-class PocketSensor(
+internal class PocketSensor(
     private val context: Context, sensorType: String, private val sensorValue: Float
-) : SensorEventListener {
-    private val sensorManager = context.getSystemService(SensorManager::class.java)!!
-    private val sensor = Utils.getSensor(sensorManager, sensorType)
-
-    private val executorService = Executors.newSingleThreadExecutor()
-    private var entryTimestamp = 0L
-
-    override fun onSensorChanged(event: SensorEvent) {
-        if (DEBUG) Log.d(TAG, "Got sensor event: ${event.values[0]}")
-        val delta = SystemClock.elapsedRealtime() - entryTimestamp
-        if (delta < MIN_PULSE_INTERVAL_MS) {
-            return
-        }
-        entryTimestamp = SystemClock.elapsedRealtime()
-        if (event.values[0] == sensorValue) {
-            SystemProperties.set("sys.touch.pocket_mode", "1")
-            Utils.launchDozePulse(context)
-        } else {
-            SystemProperties.set("sys.touch.pocket_mode", "0")
-        }
+) : GestureSensor(context, sensorType) {
+    override fun onReading(value: Float, now: Long) {
+        val near = value == sensorValue
+        // The touch driver needs every state transition; debounce only the display pulse.
+        setPocketMode(near)
+        if (near && pulses.take(now)) Utils.launchDozePulse(context)
     }
 
-    override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
+    override fun onInactive() = setPocketMode(false)
 
-    fun enable() {
-        if (sensor != null) {
-            Log.d(TAG, "Enabling")
-            executorService.submit {
-                entryTimestamp = SystemClock.elapsedRealtime()
-                sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-            }
-        }
-    }
-
-    fun disable() {
-        if (sensor != null) {
-            Log.d(TAG, "Disabling")
-            executorService.submit {
-                sensorManager.unregisterListener(this, sensor)
-            }
-        }
+    private fun setPocketMode(near: Boolean) {
+        val value = if (near) "1" else "0"
+        if (SystemProperties.get(POCKET_MODE, "0") != value) SystemProperties.set(POCKET_MODE, value)
     }
 
     companion object {
-        private const val TAG = "PocketSensor"
-        private const val DEBUG = false
-
-        private const val MIN_PULSE_INTERVAL_MS = 2500L
+        private const val POCKET_MODE = "sys.touch.pocket_mode"
     }
 }

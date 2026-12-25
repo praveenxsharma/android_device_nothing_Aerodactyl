@@ -5,7 +5,6 @@
 
 package org.lineageos.settings.doze
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
@@ -80,28 +79,30 @@ class DozeSettingsFragment : SettingsBasePreferenceFragment(), Preference.OnPref
     }
 
     override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
-        val isChecked = newValue as Boolean
+        val context = requireContext()
         when (preference.key) {
             Utils.ALWAYS_ON_DISPLAY -> {
-                Utils.enableAlwaysOn(requireContext(), isChecked)
+                val enabled = newValue as? Boolean ?: return false
+                if (!Utils.enableAlwaysOn(context, enabled)) return false
             }
             Utils.DOZE_ENABLE -> {
-                Utils.enableDoze(requireContext(), isChecked)
-                Utils.checkDozeService(requireContext())
-
-                if (!isChecked) {
-                    Utils.enableAlwaysOn(requireContext(), false)
+                val enabled = newValue as? Boolean ?: return false
+                if (!Utils.enableDoze(context, enabled)) return false
+                if (!enabled && Utils.enableAlwaysOn(context, false)) {
                     alwaysOnDisplayPreference.isChecked = false
                 }
-
-                alwaysOnDisplayPreference.isEnabled = isChecked
-                pickUpPreference?.isEnabled = isChecked
-                pocketPreference?.isEnabled = isChecked
+                alwaysOnDisplayPreference.isEnabled = enabled
+                pickUpPreference?.isEnabled = enabled
+                pocketPreference?.isEnabled = enabled
             }
+            Utils.GESTURE_PICK_UP_KEY -> if (PickupMode.from(newValue) == null) return false
+            Utils.GESTURE_POCKET_KEY -> if (newValue !is Boolean) return false
+            else -> return false
         }
 
-        handler.post { Utils.checkDozeService(requireContext()) }
+        // Preference listeners run before AndroidX persists the new value.
+        val appContext = context.applicationContext
+        handler.post { Utils.checkDozeService(appContext) }
         return true
     }
-
 }

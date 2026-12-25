@@ -83,15 +83,12 @@ object Utils {
             .getBoolean(gesture, false)
     }
 
-    fun isPickUpEnabled(context: Context): Boolean {
-        return PreferenceManager.getDefaultSharedPreferences(context)
-            .getString(GESTURE_PICK_UP_KEY, "0") != "0"
+    internal fun pickupMode(context: Context): PickupMode {
+        val value = PreferenceManager.getDefaultSharedPreferences(context).getString(GESTURE_PICK_UP_KEY, "0")
+        return PickupMode.from(value) ?: PickupMode.DISABLED
     }
 
-    fun isPickUpSetToWake(context: Context): Boolean {
-        return PreferenceManager.getDefaultSharedPreferences(context)
-            .getString(GESTURE_PICK_UP_KEY, "0") == "2"
-    }
+    fun isPickUpEnabled(context: Context) = pickupMode(context) != PickupMode.DISABLED
 
     fun isPocketEnabled(context: Context): Boolean {
         return isGestureEnabled(context, GESTURE_POCKET_KEY)

@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.PowerManager
 import android.os.IBinder
 import android.util.Log
 
@@ -19,14 +20,12 @@ class DozeService : Service() {
 
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                Intent.ACTION_SCREEN_ON -> onDisplayOn()
-                Intent.ACTION_SCREEN_OFF -> onDisplayOff()
-            }
+            refreshSensors()
         }
     }
 
     override fun onCreate() {
+        super.onCreate()
         Log.d(TAG, "Creating service")
         pickupSensor = PickupSensor(
             this,
@@ -46,6 +45,7 @@ class DozeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        refreshSensors()
         return START_STICKY
     }
 
@@ -53,28 +53,17 @@ class DozeService : Service() {
         super.onDestroy()
 
         unregisterReceiver(screenStateReceiver)
-        pickupSensor.disable()
-        pocketSensor.disable()
+        pickupSensor.setListening(false)
+        pocketSensor.setListening(false)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun onDisplayOn() {
-        if (Utils.isPickUpEnabled(this)) {
-            pickupSensor.disable()
-        }
-        if (Utils.isPocketEnabled(this)) {
-            pocketSensor.disable()
-        }
-    }
-
-    private fun onDisplayOff() {
-        if (Utils.isPickUpEnabled(this)) {
-            pickupSensor.enable()
-        }
-        if (Utils.isPocketEnabled(this)) {
-            pocketSensor.enable()
-        }
+    private fun refreshSensors() {
+        val asleep = !getSystemService(PowerManager::class.java)!!.isInteractive
+        val gesturesAllowed = asleep && Utils.isDozeEnabled(this) && !Utils.isAlwaysOnEnabled(this)
+        pickupSensor.setListening(gesturesAllowed && Utils.isPickUpEnabled(this))
+        pocketSensor.setListening(gesturesAllowed && Utils.isPocketEnabled(this))
     }
 
     companion object {
