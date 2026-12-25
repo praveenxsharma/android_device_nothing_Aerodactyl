@@ -11,6 +11,7 @@ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity
 class DozeSettingsActivity : CollapsingToolbarBaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
         supportFragmentManager
             .beginTransaction()
             .replace(
