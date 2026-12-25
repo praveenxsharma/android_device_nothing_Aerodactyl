@@ -53,7 +53,7 @@ sh tools/test-features.sh
 python3 -B tools/check_device_tree.py --release-audit
 ```
 
-- The native test first fills the real nonblocking wake pipe, checks that poll wakes, drains it and confirms descriptors close. It then compiles the production sensor source with minimal HIDL stand-ins and repeats construction/teardown with the handset nodes absent. It does not generate fingerprint input, validate any authentication outcome, exercise the real Android HAL, or use a handset.
+- The native test first fills the real nonblocking wake pipe, checks that poll wakes, drains it and confirms descriptors close. It then compiles the production sensor source with minimal HIDL stand-ins and repeats construction/teardown with the handset nodes absent. It also exercises bounded parsing of synthetic gesture-record files, including incomplete, malformed, over-capacity, integer-overflow and inactive records; rejected records leave coordinates untouched. It does not send fingerprint input to a device, validate any authentication outcome, exercise the real Android HAL, or use a handset.
 - The Java test loads the checked-in feature masks for each SKU and both devices, checks each bit and two-feature conjunction across 512 bits, and exercises malformed inputs. It uses stand-in system properties and build identities.
 - The source-only release gate inspects all product conditions and reports explicit AVB development keys, verification-disabled configuration, and explicit permissive policy declarations. It deliberately fails on the existing development BoardConfig. A passing source gate, after the release owner resolves those findings, would still require verification of the actual signed images, boot chain, rollback configuration and compiled SELinux policy.
 

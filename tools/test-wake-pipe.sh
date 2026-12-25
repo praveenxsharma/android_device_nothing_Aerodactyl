@@ -11,3 +11,6 @@ echo 'PASS: nonblocking wake saturation, poll delivery, drain, descriptor releas
     "$root/sensors/Sensor.cpp" "$root/tests/native/no_device_lifecycle.cpp" -o "$tmp/no-device"
 "$tmp/no-device"
 echo 'PASS: production sensor construction/teardown on a host with absent device nodes'
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror "$root/tests/native/gesture_record.cpp" -o "$tmp/gesture-record"
+"$tmp/gesture-record"
+echo 'PASS: bounded gesture record parsing, overflow/truncation rejection, coordinates unchanged on rejection'

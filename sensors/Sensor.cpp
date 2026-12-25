@@ -15,6 +15,7 @@
  */
 
 #include "Sensor.h"
+#include "GestureRecord.h"
 
 #include <hardware/sensors.h>
 #include <log/log.h>
@@ -23,7 +24,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
-#include <cstdio>
 
 namespace {
 
@@ -47,29 +47,11 @@ static bool readBool(int fd) {
 }
 
 static bool readFpState(int fd, int& screenX, int& screenY) {
-    char buffer[512];
-    int state = 0;
-    int rc;
-
-    rc = lseek(fd, 0, SEEK_SET);
-    if (rc) {
-        ALOGE("failed to seek: %d", rc);
-        return false;
+    const auto result = gesture_record::read(fd, screenX, screenY);
+    if (result == gesture_record::Result::IO_ERROR) {
+        ALOGE("failed to read gesture state: %d", errno);
     }
-
-    rc = read(fd, &buffer, sizeof(buffer));
-    if (rc < 0) {
-        ALOGE("failed to read state: %d", rc);
-        return false;
-    }
-
-    rc = sscanf(buffer, "%d,%d,%d", &screenX, &screenY, &state);
-    if (rc < 0) {
-        ALOGE("failed to parse fp state: %d", rc);
-        return false;
-    }
-
-    return state > 0;
+    return result == gesture_record::Result::ACTIVE;
 }
 
 }  // anonymous namespace
